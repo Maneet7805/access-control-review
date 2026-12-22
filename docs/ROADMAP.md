@@ -18,14 +18,14 @@ How much detail each part has:
 | M4 Evaluation frozen | Scoring rules, held-out test apps and a freeze tag, before any scoring | 5/5 |
 | M5 Compare | Run other tools on the same apps and score everyone | 6/6 |
 | M6 Fix check | Does the suggested fix remove the flaw without breaking the app | 9/9 |
-| M7 Real apps | Unscored case studies on public apps | 1/5 |
+| M7 Real apps | Unscored case studies on public apps | 2/5 |
 | M8 Questions | Ask the developer when the code cannot decide | later |
 | M9 Delivery | GitHub Action, then a local web page | later |
 | M10 Handover | Docs, install experience, evidence pack for the report | later |
 
 - Current milestone: M7
-- Last merged PR: #88
-- Next eligible task: M7.2 (case-study runner and seed check, on planted apps only)
+- Last merged PR: #90
+- Next eligible task: M7.3 (choose and download the apps, decision D6)
 - Open decisions waiting for Maneet: see section 6
 
 ## 2. The flow, and what each stage hands to the next
@@ -593,7 +593,7 @@ M7 runs the tool on public apps that look AI-built, as case studies. They are no
   - Done when: the URL check runs in CI and both modes have a failing case.
   - Stop and ask if: the repo already holds a URL that looks like it belongs to a real app.
 
-- [ ] **M7.2 Case-study runner and seed check, on planted apps only.**
+- [x] **M7.2 Case-study runner and seed check, on planted apps only.**
   - Depends on: M7.1.
   - Goal: one command that rebuilds an app, adds made-up data, checks that data and reviews the app, tested before any real app is present.
   - Why: the tool takes its test users only from rows already in `auth.users` (`cli.py`), and finds the owner column only through a foreign key to `auth.users` (`rules.py`). On an app that inserts no users or rows, reading, changing and deleting show nothing, so "no violation" would mean very little.
