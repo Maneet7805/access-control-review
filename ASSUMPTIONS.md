@@ -236,3 +236,11 @@ M6.9: the test parses the page's two table rows and failed-attempt lists and com
 M6.9: the percentage in the table is rounded to a whole number (33 of 45 is 73%); the count comes first.
 M6.9: the "why" notes on the page use only the saved fix files and run objects; where they do not show a reason, the page says "cannot tell".
 M6.9: the passed example for gate G6 is AI `writes-02-spoofed-owner` attempt 1; the failed example is AI `rows-02-profiles-all-authenticated` attempt 1.
+- 22 Dec 2026: D6 count: 10 apps, the first 10 that pass, fixed before any run, no swaps. Options: 5 that rebuild (hides failures), 10 tried, all that pass. Picked 10 tried: small enough to label, and failures stay in.
+- 22 Dec 2026: D6 search: GitHub only, through `gh`, queries written down first, results taken in the order returned. Options: also GitLab or app-builder galleries. One source is simpler.
+- 22 Dec 2026: D6 AI evidence: AI-authored or co-authored commits, or the README or generator template naming the tool. A settings file alone does not count. The earlier 80 percent commit figure is dropped: tools record authorship too differently for one share to mean the same thing.
+- 22 Dec 2026: D6 licences: MIT, Apache-2.0, BSD-2, BSD-3, ISC, 0BSD, Unlicense, CC0-1.0. Options: any open-source licence including copyleft. Permissive only is simpler; can be widened before the search.
+- 22 Dec 2026: D6 size: 3 to 100 migration files with at least one table, to keep labelling and run time small. Very large apps are left out.
+- 22 Dec 2026: M7 download: only the migration `.sql` files, through `gh api` at one commit, no clone. Code and `.env` files never reach the disk.
+- 22 Dec 2026: M7 test data: a made-up seed per app in `private/`, added to a copy with `fix_check.attempt.build_attempt`; fixed at the first run. No change to `src/access_review/`.
+- 22 Dec 2026: M7 owner gate: added G7, because the leak checks cannot see a table name or a description that identifies an app.
