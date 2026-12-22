@@ -616,7 +616,7 @@ M7 runs the tool on public apps that look AI-built, as case studies. They are no
 - [ ] **M7.3 Choose and download the apps (decision D6).**
   - Depends on: M7.2.
   - Goal: a fixed list of apps, chosen before any of them is run, with only the migration SQL on disk.
-  - Files: create `docs/casestudies.md` (rules, search queries, cover names, licence and kind of AI evidence); `private/m7/` (not committed); `ASSUMPTIONS.md`. No Docker.
+  - Files: create `docs/casestudies.md` (the method in general terms: GitHub search, the criteria, the count; the cover names; licence names and AI-evidence kinds as totals only, never per cover name); `private/m7/` (not committed); `ASSUMPTIONS.md`. No Docker.
   - Criteria (all must hold):
     - Public GitHub repository, not a fork, template, tutorial, demo or deliberately vulnerable app, and not by Maneet or someone Maneet knows.
     - Licence MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, 0BSD, Unlicense or CC0-1.0. No licence file means rejected.
@@ -624,7 +624,7 @@ M7 runs the tool on public apps that look AI-built, as case studies. They are no
     - A `supabase/migrations` folder with 3 to 100 `.sql` files that creates at least one table.
   - Steps:
     1. Write the search queries in `private/m7/search-log.md` before running them. Search GitHub only, through `gh`, and take results in the order returned. Read metadata, the licence, the file list and commit authors; download nothing yet.
-    2. Take the first 10 that pass. Put every candidate's owner and repository names in `private/m7/leak-names.txt` before writing anything else about it. Log each rejection with its criterion. Fewer than 10 is allowed and reported.
+    2. Take the first 10 that pass. Put every candidate's owner and repository names in `private/m7/leak-names.txt` before writing anything else about it. The exact queries, the result order and each rejection with its criterion stay only in `private/m7/search-log.md`. Fewer than 10 is allowed and reported. Once the list is fixed, give out the cover numbers in random order, not search order; record each case's licence and AI-evidence kind in `private/m7/` only.
     3. Ask Maneet, listing each repository, its URL and the size of its migration files (in chat, not in a committed file). Wait for yes.
     4. For each approved app, download only the `.sql` files of the migrations folder at one recorded commit, with `gh api`, into `private/m7/case-NN/migrations/`. No clone. No other file.
     5. The list is now closed. An app is never dropped or swapped because of how it rebuilds or what is found.
@@ -668,7 +668,7 @@ M7 runs the tool on public apps that look AI-built, as case studies. They are no
     - `grep -n -i secure docs/casestudies.md` prints nothing. Both leak checks pass.
   - Done when: the page is merged.
   - Stop and ask if: a description of a bug or limit cannot be written without identifying an app.
-- [ ] **G7 (owner).** Maneet reads `docs/casestudies.md`, checks two cover names against `private/m7/` (rebuild record and labels), and confirms that nothing in the repo points to a real app. The leak checks cannot see a table name or a telling description, so this is the check for that. Maneet signs off or lists what to remove.
+- [ ] **G7 (owner).** Maneet reads `docs/casestudies.md`, checks two cover names against `private/m7/` (rebuild record and labels), and confirms that nothing in the repo points to a real app: no search query, result order or rejection log, no licence or AI-evidence kind per cover name, and cover numbers not in search order. The leak checks cannot see a table name or a telling description, so this is the check for that. Maneet signs off or lists what to remove.
   - Depends on: M7.5.
 
 ### M8 to M10 (goals and decision points only)
