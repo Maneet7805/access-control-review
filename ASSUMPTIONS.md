@@ -244,3 +244,7 @@ M6.9: the passed example for gate G6 is AI `writes-02-spoofed-owner` attempt 1; 
 - 22 Dec 2026: M7 download: only the migration `.sql` files, through `gh api` at one commit, no clone. Code and `.env` files never reach the disk.
 - 22 Dec 2026: M7 test data: a made-up seed per app in `private/`, added to a copy with `fix_check.attempt.build_attempt`; fixed at the first run. No change to `src/access_review/`.
 - 22 Dec 2026: M7 owner gate: added G7, because the leak checks cannot see a table name or a description that identifies an app.
+- 22 Dec 2026: M7.1 whole word: letters and digits make a word, so `_`, `-` and `.` end it (a name before `_orders` is a hit). A space in a listed name also matches a line break. Stricter means more false hits, which go to Maneet.
+- 22 Dec 2026: M7.1 name list: one name per line, `#` lines and blank lines ignored. A list that is not UTF-8 (or UTF-16 with a byte order mark) exits 2, so a name is never read wrongly and passed.
+- 22 Dec 2026: M7.1 reading: no file is skipped; binary, non-UTF-8 and UTF-16 files are searched, and both the staged and the working copy. Names inside compressed files (zip, docx, pdf, images) are not seen.
+- 22 Dec 2026: M7.1 extras: files given on the command line are checked in both modes. `api.github.com/repos/...` counts as a repository URL; a gist id with no owner counts too.
