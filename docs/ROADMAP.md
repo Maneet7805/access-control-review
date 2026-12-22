@@ -618,7 +618,7 @@ M7 runs the tool and the M5 baselines on public apps that look AI-built, as case
 
 The method on real apps. Both tests use the developer's own later fixes of access bugs, or our tool's own reports, and neither changes the planted scores:
 
-- **Fix candidate:** a commit whose title says it fixes access and that adds a new migration. **Confirmed fix:** the database shows that something allowed before the commit is refused after it.
+- **Fix candidate:** a commit whose title says it fixes access and that adds a new migration. **Confirmed fix:** a script finds at least one access that is allowed before the commit and refused after it. No agent or person writes the statement that defines a bug.
 - **Test 1:** our tool and the M5 baselines run on the app before and after each fix.
 - **Test 2:** 50 random reports of our tool only, marked by Maneet and a classmate.
 
@@ -629,9 +629,17 @@ The method on real apps. Both tests use the developer's own later fixes of acces
   - Steps:
     1. Write the selection rules of M7.7 and how each is read from GitHub metadata, including the AI markers and the paths that mark dependencies.
     2. Write the title pattern for a fix candidate and the rule that the commit adds a new migration, as the search uses them. The search queries stay private; commit the hash of the private file that holds them, after asking Maneet.
-    3. Write the confirmation rule: one SQL statement, written from the fix's diff with no tool output, run as one actor. It succeeds on the version before and is refused on the version after. Refused means an error for rights or row security, or no row read or changed. A missing table, column or function is not a refusal. Bug types our tool cannot detect stay in. At most 5 confirmed fixes per app.
-    4. Write Test 1: the tools and commands of `docs/baselines.md` section 2, each on the same seeded copies. A report is one access-control item of a tool's raw output; list which rule ids and fields are access control, including ones `docs/baselines.md` section 3 leaves unmapped, and where each names the object, actor and action. A report matches a bug when it names the same object (and column, for a column bug) and the access it names includes the bug's actor and action; what a tool does not name matches any. A match before the fix is a hit. A match after the fix is a false alarm. Every other report is "not judged" and counted per tool.
-    5. Write the earlier-version rule: each confirmed bug's statement is also tried on every earlier version that is run. Where it succeeds, that version holds the bug, and a report there that matches it is judged by this bug, not left as not judged. Each bug counts once.
+    3. Write the confirmation rule, which a script applies with no statement written by anyone:
+       - Objects: the tables, columns, views and functions that differ between the two rebuilt versions, listed from the catalog with `case_studies.access`, plus tables whose policies name a changed function and views over a changed table. Every schema but the system ones.
+       - Actors: a visitor, and a signed-in user who is the other one of the two made-up users.
+       - Actions, each rolled back: read, read a column, add, change a column and delete, on the actor's own row and on the other user's row; call, for a function.
+       - Values: one fixed rule. A new row copies a seeded row with a new key and the chosen user's id. A changed value is a different value of the column's type (each label of an enum, each literal of a check constraint, the other user's id for a user column). A function argument of type uuid takes each seeded id in turn; other types take one fixed value each.
+       - Refused means an error for rights or row security, or no row read or changed. For a call, it also means that the call returned or changed something before and nothing after. A missing object or any other error is not a refusal: that access is "could not be tried".
+       - The bug is exactly the set of (actor, action, object, column) allowed before and refused after, where the action says whose row. An empty set is not confirmed, and is counted. One fix commit is one bug however many accesses it lost.
+       - Bug types our tool cannot detect stay in. At most 5 confirmed fixes per app.
+       - Limits to state: an access the made-up data does not trigger is missed; so is a fix that refuses with its own error (a trigger or function that raises), one that needs a role, membership or argument the rules do not make, and one outside the database.
+    4. Write Test 1: the tools and commands of `docs/baselines.md` section 2, each on the same seeded copies. A report is one access-control item of a tool's raw output; list which rule ids and fields are access control, including ones `docs/baselines.md` section 3 leaves unmapped, and where each names the object, actor and action. A report matches a bug when it matches any access in its set: the same object (and column, for a column access), with the actor and action it names including that access's; what a tool does not name matches any. A match before the fix is a hit. A match after the fix is a false alarm. Every other report is "not judged" and counted per tool.
+    5. Write the earlier-version rule: the accesses of each confirmed bug are also tried by the same script on every earlier version that is run. Where any is allowed, that version holds the bug, and a report there that matches it is judged by this bug, not left as not judged. Each bug counts once.
     6. Write Test 2: 50 of our tool's proved findings, drawn at random with a seed fixed here (all of them if fewer), the same finding on two versions counted once. Marks: real, not real, can't tell, each with a plain definition and a made-up example. Maneet and a classmate mark without seeing each other's marks. Publish both results, the number of equal marks and the table of one against the other.
     7. Write the fix check of M7.10, and the claims allowed: "of N real bugs developers fixed, each tool found X" and "of 50 reports, this many were real". Never "finds every bug" or "better at everything". Write the limits: a fix in a commit is weaker evidence than a published advisory; only bugs someone noticed are covered; we wrote our tool and the reading and matching rules and chose the app rules.
     8. Name the approach as an adaptation of the OpenSSF CVE Benchmark and NIST SATE V. Read both sources in full first (rule 11); name them without a repository URL.
@@ -645,18 +653,21 @@ The method on real apps. Both tests use the developer's own later fixes of acces
 
 - [ ] **M7.4 Before/after code, on planted pairs only.** Needs apps: no.
   - Depends on: M7.3.
-  - Goal: confirm a fix and run every tool on both sides of it, tested with `vulnerable/` as before and `fixed/` as after.
+  - Goal: a script finds what a fix took away, and every tool runs on both sides of it, tested with `vulnerable/` as before and `fixed/` as after.
   - Files: create `src/case_studies/pairs.py`, `tests/test_case_studies_pairs.py`; change `src/case_studies/cases.py` and `__main__.py`. Do not touch: the files in the no-edit rule. This task uses Docker.
   - Steps:
-    1. A version is a case folder (M7.2). A bug is a small file: actor, action, object, column if any, and the statement.
-    2. `confirm <before> <after> <bug>`: run the statement on both seeded copies, rolled back, and record confirmed or the reason not. It uses the sandbox and identity helpers, and no probe, rule or finding.
+    1. A version is a case folder (M7.2). The two versions of a fix use the same `seed.sql`; if it does not load on one, the fix is "could not be tried".
+    2. `confirm <before> <after>`: apply the confirmation rule of the plan and save the set of accesses allowed before and refused after, the ones that could not be tried with their error, and confirmed or not. It uses the sandbox and identity helpers and `case_studies.access`, and no probe, rule or finding.
     3. `baselines <version>`: run the four baselines on the seeded copy, importing `run_one` from `scripts/run_baselines.py` without editing it. A tool that fails is recorded as could not run.
     4. `rebuild` also records `user_tables`: tables in `public` with a foreign key to `auth.users`, or to a table that has one, through any number of steps.
     5. Tick M7.4 and update section 1.
   - Validation:
-    - `pytest tests/test_case_studies_pairs.py -v` passes. Assertion: a planted flaw's statement is confirmed on its pair, for a read, a write and a function call.
-    - Negative control: with before and after swapped, or an after version that drops the table, it is not confirmed. The database holds the same rows afterwards.
-    - Negative control: a test fails if `pairs.py` imports `access_review.probes`, `rules`, `cli` or `findings`.
+    - `pytest tests/test_case_studies_pairs.py -v` passes. Assertions: a planted read, write, function call and column flaw are each in the set of their pair; every planted pair is listed as confirmed or not, with the reason.
+    - Negative control, swapped versions: before and after swapped is not confirmed. The database holds the same rows afterwards.
+    - Negative control, dropped table: an after version that drops the table is "could not be tried", not confirmed.
+    - Negative control, column bug: a fix that closes one column gives that column's access and no access to the other columns.
+    - Negative control, unrelated object: a migration that changes another object without changing access gives an empty set, and adds nothing to the set of a real fix.
+    - Negative control, independence: a test fails if `pairs.py` imports `access_review.probes`, `rules`, `cli` or `findings`.
     - `user_tables` on a fixture counts a direct link and a two-step link and leaves out an unlinked table.
     - `python scripts/check_no_tuning.py` exits 0. `ruff check .` passes. `docker ps -a` shows no leftover container or network. `python scripts/check.py` prints ALL PASS, run alone.
   - Done when: the commands work on planted pairs with the negative controls failing.
@@ -715,8 +726,8 @@ The method on real apps. Both tests use the developer's own later fixes of acces
     2. Put all candidates in random order and save the order and its seed before downloading or rebuilding anything. Ask Maneet, then write the hash of that file in `docs/casestudies.md`.
     3. Ask Maneet before any download, in chat, in batches: repository, URL, the commits and the size of the migration files. Wait for yes.
     4. Download only the `.sql` files of the approved commits (each fix and the commit before it) with `gh api`, into `private/m7/`. No clone. No other file.
-    5. Take candidates down the order. Rebuild both versions, write a made-up seed for each (two made-up users with ids `00000000-0000-0000-0000-000000000001` and `...0002`, `example.test` emails, no real-looking personal data), pass `seed-check`, then run `confirm`. A version that does not rebuild, or a fix that is not confirmed, is counted with its reason. Never edit an app's SQL. Every candidate is tried; after 5 confirmed fixes for an app, its later ones are left out.
-    6. Try each confirmed bug's statement on the earlier versions. Then the set is closed. No review by any tool is run on any app before this. Under 50 fixes or 10 apps is reported as the number found, never filled by relaxing a rule.
+    5. Take candidates down the order. Rebuild both versions, write one made-up seed for the two (two made-up users with ids `00000000-0000-0000-0000-000000000001` and `...0002`, `example.test` emails, a row for each user in every table, no real-looking personal data), from the table definitions before the fix and without reading the fix, pass `seed-check`, then run `confirm`. No seed changes after `confirm` has run on it. A version that does not rebuild, or a fix that is not confirmed, is counted with its reason, and so are the accesses that could not be tried. Never edit an app's SQL. Every candidate is tried; after 5 confirmed fixes for an app, its later ones are left out.
+    6. Try each confirmed bug's accesses on the earlier versions. Then the set is closed. No review by any tool is run on any app before this. Under 50 fixes or 10 apps is reported as the number found, never filled by relaxing a rule.
   - Validation:
     - Only `.sql` files are under the case folders, and they match the list Maneet approved.
     - A script replays the log against the saved order. Assertion: no candidate was skipped and every confirmed fix passes every rule. Negative control: with two log lines swapped in a scratch copy, it fails.
@@ -775,7 +786,7 @@ The method on real apps. Both tests use the developer's own later fixes of acces
   - Files: `docs/casestudies.md`; `ASSUMPTIONS.md`. No Docker.
   - Steps:
     1. Ask Maneet before committing. The page gives: apps and candidates tried and why they dropped; N confirmed fixes and the number of apps; per tool, found X of N, false alarms after the fix, not judged and could not run; each marker's counts of real, not real and can't tell, and their agreement; fix attempts, successes and the failures per condition. No ratio, precision or recall, nothing added to or compared with the planted scores.
-    2. The page also says: the claims allowed by the plan and no wider one; where another tool did better; that commit fixes are weaker evidence than published advisories and only noticed bugs are covered; the approach it adapts; the remaining bias; the users and rows were made up; a passing fix means the bug is gone and the listed things still work, nothing more; and each tool bug or limit seen, described without anything from the app.
+    2. The page also says: the claims allowed by the plan and no wider one; where another tool did better; that commit fixes are weaker evidence than published advisories and only noticed bugs are covered; that a script confirms the bugs, so an access the made-up data does not trigger, or a fix that refuses with its own error, is missed, with the number of fixes not confirmed; the approach it adapts; the remaining bias; the users and rows were made up; a passing fix means the bug is gone and the listed things still work, nothing more; and each tool bug or limit seen, described without anything from the app.
   - Validation:
     - `tally --check docs/casestudies.md` passes. Negative control: with one number changed in a scratch copy of the page, it fails.
     - `grep -n -i secure docs/casestudies.md` prints nothing. Both leak checks pass.
