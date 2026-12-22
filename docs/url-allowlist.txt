@@ -1,0 +1,5 @@
+# URLs allowed in tracked files (scripts/check_leaks.py). One per line, lower case, no https://, no .git.
+# Never add a URL of a real app under study. Read what a URL points to before adding it.
+
+# Public Semgrep rule set, a baseline tool (docs/baselines.md)
+github.com/semgrep/semgrep-rules

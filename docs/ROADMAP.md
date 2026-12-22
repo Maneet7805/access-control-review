@@ -18,14 +18,14 @@ How much detail each part has:
 | M4 Evaluation frozen | Scoring rules, held-out test apps and a freeze tag, before any scoring | 5/5 |
 | M5 Compare | Run other tools on the same apps and score everyone | 6/6 |
 | M6 Fix check | Does the suggested fix remove the flaw without breaking the app | 9/9 |
-| M7 Real apps | Unscored case studies on public apps | 0/5 |
+| M7 Real apps | Unscored case studies on public apps | 1/5 |
 | M8 Questions | Ask the developer when the code cannot decide | later |
 | M9 Delivery | GitHub Action, then a local web page | later |
 | M10 Handover | Docs, install experience, evidence pack for the report | later |
 
 - Current milestone: M7
-- Last merged PR: #87
-- Next eligible task: M7.1 (leak guard)
+- Last merged PR: #88
+- Next eligible task: M7.2 (case-study runner and seed check, on planted apps only)
 - Open decisions waiting for Maneet: see section 6
 
 ## 2. The flow, and what each stage hands to the next
@@ -575,7 +575,7 @@ M7 runs the tool on public apps that look AI-built, as case studies. They are no
 - Names, URLs, SQL, seeds, reports, findings and labels live only in `private/m7/`. Committed files use cover names (`case-01`, `case-02`) and never a table, column, function or product name from a real app. Before every commit and PR body in M7.3 to M7.5, run the private leak check (M7.1), and run it again after each commit, before any push.
 - No-edit rule: M7 never changes `src/access_review/`, `planted/`, `heldout/`, `docs/EVALUATION.md`, `docs/baselines.md`, `scripts/run_devset.py`, `scripts/run_baselines.py` or the existing files under `results/`. M7 code imports the tool without editing it, so `python scripts/check_no_tuning.py` must still exit 0 after every task. A tool bug or limit found on a real app is written down, not fixed. A fix needs Maneet's decision, a new freeze tag and a new held-out set.
 
-- [ ] **M7.1 Leak guard, before any run.**
+- [x] **M7.1 Leak guard, before any run.**
   - Depends on: G6.
   - Goal: a real owner name or repository URL cannot reach a committed file without a check failing.
   - Files: create `scripts/check_leaks.py`, `docs/url-allowlist.txt`, `tests/test_leak_guard.py`. Do not touch: the files in the no-edit rule, CI workflows. No Docker.
