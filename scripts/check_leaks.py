@@ -169,10 +169,9 @@ def mask(text, patterns):
     return text
 
 
-def check(repo, private, extra):
-    """Return (hit messages, number of tracked files)."""
+def check(repo, names, extra):
+    """Return (hit messages, number of tracked files). names is None for the URL check."""
     repo = Path(git(repo, "rev-parse", "--show-toplevel").decode().strip())
-    names = load_names(private) if private else None
     paths, contents = tracked(repo)
     contents += [(str(f), Path(f).read_bytes()) for f in extra]
     old_paths, old_contents = [], []
@@ -217,10 +216,17 @@ def main(argv=None):
     ap.add_argument("--private", metavar="NAMES.txt")
     ap.add_argument("extra", nargs="*")
     args = ap.parse_args(argv)
+    names = None
     try:
-        hits, files = check(args.repo, args.private, args.extra)
+        if args.private is not None:
+            if not args.private:  # e.g. an unset shell variable; never fall back to the URL check
+                raise CannotCheck("--private was given an empty value")
+            names = load_names(args.private)
+        hits, files = check(args.repo, names, args.extra)
     except (CannotCheck, OSError, UnicodeError) as error:
-        print(f"cannot check: {printable(str(error))}")
+        # An error can quote a path that holds a name; Windows doubles the backslashes in it.
+        message = str(error).replace("\\\\", "/").replace("\\", "/")
+        print(f"cannot check: {printable(mask(message, [pattern for _, pattern in names or []]))}")
         return 2
     for hit in hits:
         print(f"LEAK: {hit}")

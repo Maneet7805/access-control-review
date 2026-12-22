@@ -109,21 +109,43 @@ def test_things_without_a_name_are_not_urls(repo, capsys):
 ])
 def test_url_is_found_in_any_encoding(repo, capsys, content):
     add(repo, "blob.bin", content)
-    assert run(repo, capsys)[0] == 1
+    code, out = run(repo, capsys)
+    assert code == 1 and f"blob.bin:1: URL not in docs/url-allowlist.txt: {ALLOWED}" in out
+
+
+@pytest.mark.parametrize("content", [b"\x00\x01\xff plain \x00", "caf\xe9".encode("latin-1"), "clean".encode("utf-16")])
+def test_binary_file_without_a_url_passes(repo, capsys, content):
+    add(repo, "blob.bin", content)
+    assert run(repo, capsys)[0] == 0
 
 
 def test_staged_and_unstaged_copies_are_both_read(repo, capsys):
     add(repo, "a.md", REPO_URL)
     put(repo, "a.md", "clean")  # still staged
-    assert run(repo, capsys)[0] == 1
+    found = f"a.md:1: URL not in docs/url-allowlist.txt: {ALLOWED}"
+    code, out = run(repo, capsys)
+    assert code == 1 and found in out
     add(repo, "a.md", "clean")
     put(repo, "a.md", REPO_URL)  # not yet staged
-    assert run(repo, capsys)[0] == 1
+    code, out = run(repo, capsys)
+    assert code == 1 and found in out
+
+
+def test_clean_staged_and_working_copies_that_differ_pass(repo, capsys):
+    add(repo, "a.md", "one")
+    put(repo, "a.md", "two")
+    assert run(repo, capsys)[0] == 0
 
 
 def test_extra_file_is_checked(repo, tmp_path, capsys):
     put(tmp_path, "body.md", REPO_URL)
-    assert run(repo, capsys, tmp_path / "body.md")[0] == 1
+    code, out = run(repo, capsys, tmp_path / "body.md")
+    assert code == 1 and f"body.md:1: URL not in docs/url-allowlist.txt: {ALLOWED}" in out
+
+
+def test_clean_extra_file_passes(repo, tmp_path, capsys):
+    put(tmp_path, "body.md", "nothing to see")
+    assert run(repo, capsys, tmp_path / "body.md")[0] == 0
 
 
 def test_clean_repo_passes_private_mode(repo, names, capsys):
@@ -177,6 +199,20 @@ def test_missing_empty_or_unreadable_list_exits_2(repo, tmp_path, capsys, conten
         put(tmp_path, "list.txt", content)
     code, out = run(repo, capsys, "--private", tmp_path / "list.txt")
     assert code == 2 and out.startswith("cannot check: ")
+
+
+def test_empty_private_value_exits_2(repo, capsys):  # an unset variable must not fall back to the URL check
+    code, out = run(repo, capsys, "--private", "")
+    assert code == 2 and "cannot check: --private was given an empty value" in out
+
+
+@pytest.mark.parametrize(("listed", "path"), [
+    (NAME, f"{NAME}/body.md"), (f"{NAME}/app", f"{NAME}/app/body.md"),
+])
+def test_error_message_masks_a_name_in_a_path(repo, tmp_path, capsys, listed, path):
+    put(tmp_path, "list.txt", listed + "\n")
+    code, out = run(repo, capsys, "--private", tmp_path / "list.txt", tmp_path / path)  # no such file
+    assert code == 2 and "***" in out and NAME.lower() not in out.lower()
 
 
 def test_utf16_list_with_byte_order_mark_is_read(repo, tmp_path, capsys):  # PowerShell 5.1 writes this
