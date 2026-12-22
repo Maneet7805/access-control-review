@@ -109,6 +109,73 @@ def test_a_crashed_run_is_recorded_and_still_fixes_the_seed(case, monkeypatch, c
     assert main(["seed-check", str(case)]) == 2
 
 
+# Each line changes one thing that decides access, and must be named.
+ACCESS_CHANGES = {
+    "alter table public.profiles disable row level security;": "table public.profiles (row_security)",
+    "alter table public.profiles force row level security;": "table public.profiles (row_security_forced)",
+    "drop policy own on public.profiles;": "policy own on public.profiles",
+    "grant truncate on public.other to anon;\nrevoke all on public.other from authenticated;":
+        "table public.other (grants)",
+    "grant update (bio) on public.profiles to anon;": "column public.profiles.bio (grants)",
+    "alter view public.names set (security_invoker = false);": "view public.names (options)",
+    "create or replace function public.f() returns int language sql security definer as 'select 2';":
+        "function public.f()",
+    "create role helper;\ngrant helper to anon;": "member anon of helper",
+    "alter table public.profiles drop constraint profiles_owner_id_fkey;": "constraint profiles_owner_id_fkey",
+    "create unique index one_bio on public.profiles (bio);": "index one_bio",
+    "alter table public.profiles disable trigger keep;": "trigger keep on public.profiles (enabled)",
+}
+ACCESS_APP = """
+alter table public.profiles enable row level security;
+create policy own on public.profiles using (owner_id = auth.uid());
+create table public.other (id int);
+create view public.names with (security_invoker = true) as select bio from public.profiles;
+create function public.f() returns int language sql as 'select 1';
+create function public.keep_row() returns trigger language plpgsql as 'begin return new; end';
+create trigger keep before update on public.profiles for each row execute function public.keep_row();
+"""
+
+
+def test_a_seed_that_changes_what_decides_access_fails_and_names_it(case):
+    _migration(case, "002_access.sql", ACCESS_APP)
+    (case / "reasons.json").write_text(json.dumps({"other": "not filled"}), encoding="utf-8")
+    seed = (case / "seed.sql").read_text(encoding="utf-8")
+    # Data changes, and a trigger that is switched off and on again, stay allowed.
+    allowed = ("\nalter table public.profiles disable trigger keep;\nupdate public.profiles set bio = 'new';\n"
+               "alter table public.profiles enable trigger keep;\n")
+    (case / "seed.sql").write_text(seed + allowed, encoding="utf-8")
+    assert cases.seed_check(case)[1] == []
+    (case / "seed.sql").write_text(seed + "\n".join(ACCESS_CHANGES), encoding="utf-8")
+    problems = "\n".join(cases.seed_check(case)[1])
+    assert [name for name in ACCESS_CHANGES.values() if name not in problems] == []
+    assert not (case / "seed-check.json").exists()
+
+
+def test_migrations_changed_after_seed_check_are_refused_by_run(case, capsys):
+    assert main(["seed-check", str(case)]) == 0
+    _migration(case, "002_more.sql", "create table public.later (id int);")
+    assert main(["run", str(case)]) == 2
+    assert "migrations are not the ones" in capsys.readouterr().err
+    assert not (case / "run.json").exists()
+
+
+def test_a_seed_with_no_users_fails_in_plain_words(case):
+    (case / "seed.sql").write_text("select 1;", encoding="utf-8")
+    assert any("the tool would act as" in p for p in cases.seed_check(case)[1])
+
+
+def test_an_interrupted_rebuild_leaves_no_old_record(case, monkeypatch):
+    (case / "rebuild.json").write_text('{"rebuilt": true}', encoding="utf-8")
+
+    def stop(*args, **kwargs):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cases, "sandbox", stop)
+    with pytest.raises(KeyboardInterrupt):
+        cases.rebuild(case)
+    assert not (case / "rebuild.json").exists()
+
+
 def test_each_table_status_and_its_reason(case):
     _migration(case, "002_more.sql", """
 create table public.notes (id serial primary key, owner_id uuid references auth.users (id));
@@ -133,6 +200,8 @@ insert into public.colours values ('red'), ('blue');
     assert cases.seed_check(case)[1] == []
     assert cases.run(case)["completed"]
     assert 'these tables are empty: "Odd \\"name"' in (case / "report.md").read_text(encoding="utf-8")
+    report = (case / "report.md").read_text(encoding="utf-8")
+    assert 'Only partly tested: "notes" (only one user), "settings" (a single row).' in report
     (case / "run.json").unlink()
     (case / "reasons.json").write_text(json.dumps({**reasons, "notes": "  "}), encoding="utf-8")
     assert len(cases.seed_check(case)[1]) == 1  # a blank reason is no reason
