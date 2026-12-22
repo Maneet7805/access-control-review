@@ -185,6 +185,42 @@ def test_utf16_list_with_byte_order_mark_is_read(repo, tmp_path, capsys):  # Pow
     assert run(repo, capsys, "--private", tmp_path / "list.txt")[0] == 1
 
 
+def test_private_name_removed_by_a_later_commit_still_fails(repo, names, capsys):
+    add(repo, f"{NAME}.sql", f"-- {NAME}")
+    git(repo, "commit", "-qm", "add")
+    git(repo, "rm", "-q", f"{NAME}.sql")
+    git(repo, "commit", "-qm", "remove")  # the first commit would still be pushed
+    code, out = run(repo, capsys, "--private", names)
+    assert code == 1 and "***.sql:1: name on list line 3 (in an unpushed commit)" in out
+    assert "***.sql (file path, in an unpushed commit)" in out and NAME not in out
+
+
+def test_overlapping_names_are_all_masked(repo, tmp_path, capsys):
+    put(tmp_path, "list.txt", "zorblax-hubbub\nhubbub-quux\n")
+    add(repo, "a/zorblax-hubbub-quux.sql", "select 1;")
+    out = run(repo, capsys, "--private", tmp_path / "list.txt")[1]
+    assert "zorblax" not in out and "hubbub" not in out and "quux" not in out
+
+
+@pytest.mark.parametrize("written", ["Zorblax-Hub", "zorblax_hub", "ZorblaxHub", "zorblax.hub", "Zorblax Hub"])
+@pytest.mark.parametrize("listed", ["Zorblax Hub", "zorblax-hub"])
+def test_private_name_in_another_spelling_fails(repo, tmp_path, capsys, listed, written):
+    put(tmp_path, "list.txt", listed + "\n")
+    add(repo, "a.md", f"the {written} app")
+    assert run(repo, capsys, "--private", tmp_path / "list.txt")[0] == 1
+
+
+@pytest.mark.parametrize("text", [
+    REPO_URL.replace("/", "\\/"),  # JSON
+    REPO_URL.replace("/", "\\u002F"),
+    "?next=" + REPO_URL.replace(":", "%3A").replace("/", "%2F"),
+])
+def test_escaped_url_fails(repo, capsys, text):
+    add(repo, "run.json", text)
+    code, out = run(repo, capsys)
+    assert code == 1 and f"run.json:1: URL not in docs/url-allowlist.txt: {ALLOWED}" in out
+
+
 def test_not_a_git_repo_exits_2(tmp_path, capsys):
     code, out = run(tmp_path, capsys)
     assert code == 2 and "cannot check: git rev-parse" in out

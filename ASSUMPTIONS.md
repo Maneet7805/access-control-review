@@ -248,3 +248,6 @@ M6.9: the passed example for gate G6 is AI `writes-02-spoofed-owner` attempt 1; 
 - 22 Dec 2026: M7.1 name list: one name per line, `#` lines and blank lines ignored. A list that is not UTF-8 (or UTF-16 with a byte order mark) exits 2, so a name is never read wrongly and passed.
 - 22 Dec 2026: M7.1 reading: no file is skipped; binary, non-UTF-8 and UTF-16 files are searched, and both the staged and the working copy. Names inside compressed files (zip, docx, pdf, images) are not seen.
 - 22 Dec 2026: M7.1 extras: files given on the command line are checked in both modes. `api.github.com/repos/...` counts as a repository URL; a gist id with no owner counts too.
+- 22 Dec 2026: M7.1 spelling: the parts of a listed name may be joined by spaces, line breaks, `_`, `-`, `.` or nothing, so one list line covers the product name, its slug and its joined form. More false hits, which go to Maneet.
+- 22 Dec 2026: M7.1 history: private mode also reads the files and paths of every commit since `origin/main`, so a name removed by a later commit still fails. The fix there is to amend or rebase before pushing. URL mode reads current files only.
+- 22 Dec 2026: M7.1 escapes: URLs and names are also read through `\/`, `\u002F`, `%2F`, `%3A` and `%40`. Other encodings (base64, double encoding) are not decoded.
